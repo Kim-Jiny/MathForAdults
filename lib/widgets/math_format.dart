@@ -33,60 +33,221 @@ List<MathSeg> splitMath(String source, {bool wholeIfMath = false}) {
 // ───────────────────────── 문자 분류 ─────────────────────────
 
 const _supMap = {
-  '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6',
-  '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '-', '⁼': '=', '⁽': '(',
-  '⁾': ')', 'ⁿ': 'n', 'ⁱ': 'i', 'ˣ': 'x', 'ʸ': 'y', 'ᵃ': 'a', 'ᵇ': 'b',
-  'ᶜ': 'c', 'ᵈ': 'd', 'ᵉ': 'e', 'ᵏ': 'k', 'ᵐ': 'm', 'ᵗ': 't', 'ᵘ': 'u',
-  'ʳ': 'r', 'ˢ': 's', 'ᵖ': 'p', 'ᵍ': 'g', 'ʰ': 'h', 'ʲ': 'j', 'ˡ': 'l',
-  'ᵒ': 'o', 'ᵛ': 'v', 'ʷ': 'w', 'ᶠ': 'f', 'ᶻ': 'z', 'ᶿ': 'θ',
+  '⁰': '0',
+  '¹': '1',
+  '²': '2',
+  '³': '3',
+  '⁴': '4',
+  '⁵': '5',
+  '⁶': '6',
+  '⁷': '7',
+  '⁸': '8',
+  '⁹': '9',
+  '⁺': '+',
+  '⁻': '-',
+  '⁼': '=',
+  '⁽': '(',
+  '⁾': ')',
+  'ⁿ': 'n',
+  'ⁱ': 'i',
+  'ˣ': 'x',
+  'ʸ': 'y',
+  'ᵃ': 'a',
+  'ᵇ': 'b',
+  'ᶜ': 'c',
+  'ᵈ': 'd',
+  'ᵉ': 'e',
+  'ᵏ': 'k',
+  'ᵐ': 'm',
+  'ᵗ': 't',
+  'ᵘ': 'u',
+  'ʳ': 'r',
+  'ˢ': 's',
+  'ᵖ': 'p',
+  'ᵍ': 'g',
+  'ʰ': 'h',
+  'ʲ': 'j',
+  'ˡ': 'l',
+  'ᵒ': 'o',
+  'ᵛ': 'v',
+  'ʷ': 'w',
+  'ᶠ': 'f',
+  'ᶻ': 'z',
+  'ᶿ': 'θ',
 };
 const _subMap = {
-  '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6',
-  '₇': '7', '₈': '8', '₉': '9', '₊': '+', '₋': '-', '₌': '=', '₍': '(',
-  '₎': ')', 'ₐ': 'a', 'ₑ': 'e', 'ₕ': 'h', 'ᵢ': 'i', 'ⱼ': 'j', 'ₖ': 'k',
-  'ₗ': 'l', 'ₘ': 'm', 'ₙ': 'n', 'ₒ': 'o', 'ₚ': 'p', 'ᵣ': 'r', 'ₛ': 's',
-  'ₜ': 't', 'ᵤ': 'u', 'ᵥ': 'v', 'ₓ': 'x',
+  '₀': '0',
+  '₁': '1',
+  '₂': '2',
+  '₃': '3',
+  '₄': '4',
+  '₅': '5',
+  '₆': '6',
+  '₇': '7',
+  '₈': '8',
+  '₉': '9',
+  '₊': '+',
+  '₋': '-',
+  '₌': '=',
+  '₍': '(',
+  '₎': ')',
+  'ₐ': 'a',
+  'ₑ': 'e',
+  'ₕ': 'h',
+  'ᵢ': 'i',
+  'ⱼ': 'j',
+  'ₖ': 'k',
+  'ₗ': 'l',
+  'ₘ': 'm',
+  'ₙ': 'n',
+  'ₒ': 'o',
+  'ₚ': 'p',
+  'ᵣ': 'r',
+  'ₛ': 's',
+  'ₜ': 't',
+  'ᵤ': 'u',
+  'ᵥ': 'v',
+  'ₓ': 'x',
 };
 
 /// 기호 → TeX. 값 앞뒤 공백은 TeX가 알아서 간격을 둔다.
 const _symTex = {
-  '−': '-', '–': '-', '×': r'\times ', '÷': r'\div ', '·': r'\cdot ',
-  '∙': r'\cdot ', '±': r'\pm ', '∓': r'\mp ', '≤': r'\le ', '≥': r'\ge ',
-  '≠': r'\ne ', '≈': r'\approx ', '≒': r'\approx ', '≡': r'\equiv ',
-  '∞': r'\infty ', '→': r'\to ', '←': r'\leftarrow ', '↔': r'\leftrightarrow ',
-  '⟹': r'\Rightarrow ', '⇒': r'\Rightarrow ', '⟺': r'\Leftrightarrow ',
-  '⇔': r'\Leftrightarrow ', '∈': r'\in ', '∉': r'\notin ', '⊂': r'\subset ',
-  '⊆': r'\subseteq ', '⊊': r'\subsetneq ', '⊄': r'\not\subset ',
-  '⊃': r'\supset ', '∪': r'\cup ', '∩': r'\cap ', '∅': r'\emptyset ',
-  '∠': r'\angle ', '△': r'\triangle ', '∥': r'\parallel ', '⊥': r'\perp ',
-  '∽': r'\sim ', '∼': r'\sim ', '~': r'\sim ', 'ℓ': r'\ell ', '∘': r'\circ ',
-  '∴': r'\therefore ', '⋯': r'\cdots ', '…': r'\cdots ', '°': r'^\circ ',
-  '′': "'", '″': "''", '%': r'\% ', '∝': r'\propto ', '∀': r'\forall ',
-  '∃': r'\exists ', '∂': r'\partial ', '∆': r'\Delta ', 'Δ': r'\Delta ',
-  'Ω': r'\Omega ', 'Θ': r'\Theta ', 'Φ': r'\Phi ', 'Ψ': r'\Psi ',
-  'π': r'\pi ', 'θ': r'\theta ', 'α': r'\alpha ', 'β': r'\beta ',
-  'γ': r'\gamma ', 'δ': r'\delta ', 'ε': r'\varepsilon ', 'λ': r'\lambda ',
-  'μ': r'\mu ', 'σ': r'\sigma ', 'ρ': r'\rho ', 'φ': r'\varphi ',
-  'ω': r'\omega ', 'τ': r'\tau ', 'η': r'\eta ', 'ξ': r'\xi ', 'ζ': r'\zeta ',
-  'κ': r'\kappa ', 'ν': r'\nu ', 'χ': r'\chi ', 'ψ': r'\psi ', 'ι': r'\iota ',
+  '−': '-',
+  '–': '-',
+  '×': r'\times ',
+  '÷': r'\div ',
+  '·': r'\cdot ',
+  '∙': r'\cdot ',
+  '±': r'\pm ',
+  '∓': r'\mp ',
+  '≤': r'\le ',
+  '≥': r'\ge ',
+  '≠': r'\ne ',
+  '≈': r'\approx ',
+  '≒': r'\approx ',
+  '≡': r'\equiv ',
+  '∞': r'\infty ',
+  '→': r'\to ',
+  '←': r'\leftarrow ',
+  '↔': r'\leftrightarrow ',
+  '⟹': r'\Rightarrow ',
+  '⇒': r'\Rightarrow ',
+  '⟺': r'\Leftrightarrow ',
+  '⇔': r'\Leftrightarrow ',
+  '∈': r'\in ',
+  '∉': r'\notin ',
+  '⊂': r'\subset ',
+  '⊆': r'\subseteq ',
+  '⊊': r'\subsetneq ',
+  '⊄': r'\not\subset ',
+  '⊃': r'\supset ',
+  '∪': r'\cup ',
+  '∩': r'\cap ',
+  '∅': r'\emptyset ',
+  '∠': r'\angle ',
+  '△': r'\triangle ',
+  '∥': r'\parallel ',
+  '⊥': r'\perp ',
+  '∽': r'\sim ',
+  '∼': r'\sim ',
+  '~': r'\sim ',
+  'ℓ': r'\ell ',
+  '∘': r'\circ ',
+  '∴': r'\therefore ',
+  '⋯': r'\cdots ',
+  '…': r'\cdots ',
+  '°': r'^\circ ',
+  '′': "'",
+  '″': "''",
+  '%': r'\% ',
+  '∝': r'\propto ',
+  '∀': r'\forall ',
+  '∃': r'\exists ',
+  '∂': r'\partial ',
+  '∆': r'\Delta ',
+  'Δ': r'\Delta ',
+  'Ω': r'\Omega ',
+  'Θ': r'\Theta ',
+  'Φ': r'\Phi ',
+  'Ψ': r'\Psi ',
+  'π': r'\pi ',
+  'θ': r'\theta ',
+  'α': r'\alpha ',
+  'β': r'\beta ',
+  'γ': r'\gamma ',
+  'δ': r'\delta ',
+  'ε': r'\varepsilon ',
+  'λ': r'\lambda ',
+  'μ': r'\mu ',
+  'σ': r'\sigma ',
+  'ρ': r'\rho ',
+  'φ': r'\varphi ',
+  'ω': r'\omega ',
+  'τ': r'\tau ',
+  'η': r'\eta ',
+  'ξ': r'\xi ',
+  'ζ': r'\zeta ',
+  'κ': r'\kappa ',
+  'ν': r'\nu ',
+  'χ': r'\chi ',
+  'ψ': r'\psi ',
+  'ι': r'\iota ',
   '*': r'\ast ',
 };
 
 const _fracChars = {
-  '½': ('1', '2'), '⅓': ('1', '3'), '⅔': ('2', '3'), '¼': ('1', '4'),
-  '¾': ('3', '4'), '⅕': ('1', '5'), '⅖': ('2', '5'), '⅗': ('3', '5'),
-  '⅘': ('4', '5'), '⅙': ('1', '6'), '⅚': ('5', '6'), '⅛': ('1', '8'),
-  '⅜': ('3', '8'), '⅝': ('5', '8'), '⅞': ('7', '8'),
+  '½': ('1', '2'),
+  '⅓': ('1', '3'),
+  '⅔': ('2', '3'),
+  '¼': ('1', '4'),
+  '¾': ('3', '4'),
+  '⅕': ('1', '5'),
+  '⅖': ('2', '5'),
+  '⅗': ('3', '5'),
+  '⅘': ('4', '5'),
+  '⅙': ('1', '6'),
+  '⅚': ('5', '6'),
+  '⅛': ('1', '8'),
+  '⅜': ('3', '8'),
+  '⅝': ('5', '8'),
+  '⅞': ('7', '8'),
 };
 
 const _funcs = {
-  'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'lim', 'exp',
-  'max', 'min', 'det', 'sup', 'inf', 'arcsin', 'arccos', 'arctan', 'sinh',
-  'cosh', 'tanh', 'gcd', 'deg', 'dim',
+  'sin',
+  'cos',
+  'tan',
+  'cot',
+  'sec',
+  'csc',
+  'log',
+  'ln',
+  'lim',
+  'exp',
+  'max',
+  'min',
+  'det',
+  'sup',
+  'inf',
+  'arcsin',
+  'arccos',
+  'arctan',
+  'sinh',
+  'cosh',
+  'tanh',
+  'gcd',
+  'deg',
+  'dim',
 };
 
 /// 큰 연산자(위/아래 첨자를 받는 것).
-const _bigTex = {'∑': r'\sum', 'Σ': r'\sum', '∫': r'\int', 'Π': r'\prod', '∮': r'\oint'};
+const _bigTex = {
+  '∑': r'\sum',
+  'Σ': r'\sum',
+  '∫': r'\int',
+  'Π': r'\prod',
+  '∮': r'\oint',
+};
 
 const _combining = {'⃗', '̄', '̂', '̃', '̅'};
 
@@ -217,7 +378,8 @@ List<MathSeg> _split(String s, bool wholeIfMath) {
       !RegExp(r'^[⁰¹²³⁴-⁹]+⁄[₀-₉⁰¹²³⁴-⁹]+').hasMatch(core)) {
     return null;
   }
-  if (!_hasTrigger(core) && !(whole && a == 0 && b == run.length && core.trim().isNotEmpty)) {
+  if (!_hasTrigger(core) &&
+      !(whole && a == 0 && b == run.length && core.trim().isNotEmpty)) {
     return null;
   }
   final tex = _convert(core);
@@ -304,11 +466,14 @@ bool _hasTrigger(String s) {
   }
   if (letters == 0) {
     // 숫자와 괄호/쉼표뿐이면 일반 글자. 단 "3-2" 같은 뺄셈은 수식
-    return RegExp(r'\d\s*-\s*\d').hasMatch(s) && !RegExp(r'^\(?\d+-\d+\)?$').hasMatch(s.trim());
+    return RegExp(r'\d\s*-\s*\d').hasMatch(s) &&
+        !RegExp(r'^\(?\d+-\d+\)?$').hasMatch(s.trim());
   }
   // 영문자만 있는 경우: 단위(cm, kg…)·영단어는 제외, 변수/함수는 수식
-  if (RegExp(r'^[A-Za-z]{4,}$').hasMatch(s) && !_funcs.contains(s)) return false;
-  if (RegExp(r'^\d+(\.\d+)?\s?(cm|mm|km|m|kg|g|s|ml|L|mol)$').hasMatch(s)) return false;
+  if (RegExp(r'^[A-Za-z]{4,}$').hasMatch(s) && !_funcs.contains(s))
+    return false;
+  if (RegExp(r'^\d+(\.\d+)?\s?(cm|mm|km|m|kg|g|s|ml|L|mol)$').hasMatch(s))
+    return false;
   return true;
 }
 
@@ -332,7 +497,12 @@ class _Atom extends _N {
   final bool plainNum; // 숫자/문자 하나(분수 괄호 벗기기 등 판단용)
   final bool punct; // 쉼표·마침표 등 — 분수 피연산자가 될 수 없다
   final bool isFunc; // sin, log … (뒤에 인수가 따라온다)
-  _Atom(this.tex, {this.plainNum = false, this.punct = false, this.isFunc = false});
+  _Atom(
+    this.tex, {
+    this.plainNum = false,
+    this.punct = false,
+    this.isFunc = false,
+  });
 }
 
 class _Grp extends _N {
@@ -392,7 +562,11 @@ class _Parser {
         continue;
       }
       if ('([{'.contains(c)) {
-        final close = c == '(' ? ')' : c == '[' ? ']' : '}';
+        final close = c == '('
+            ? ')'
+            : c == '['
+            ? ']'
+            : '}';
         final save = i;
         i++;
         final inner = _parseSeq(close);
@@ -516,8 +690,16 @@ class _Parser {
           k++;
         }
         if (k > ks) {
-          final num = s.substring(st, j).split('').map((e) => _supMap[e]).join();
-          final den = s.substring(ks, k).split('').map((e) => _subMap[e]).join();
+          final num = s
+              .substring(st, j)
+              .split('')
+              .map((e) => _supMap[e])
+              .join();
+          final den = s
+              .substring(ks, k)
+              .split('')
+              .map((e) => _subMap[e])
+              .join();
           i = k;
           out.add(_Atom('\\frac{$num}{$den}'));
           return;
@@ -597,11 +779,45 @@ class _Parser {
     if (sym != null) {
       i++;
       // 그리스 문자 등은 원자, 관계/연산 기호는 Op
-      final isLetterLike = RegExp(r'^\\[A-Za-z]+ $').hasMatch(sym) &&
+      final isLetterLike =
+          RegExp(r'^\\[A-Za-z]+ $').hasMatch(sym) &&
           const {
-            'π', 'θ', 'α', 'β', 'γ', 'δ', 'ε', 'λ', 'μ', 'σ', 'ρ', 'φ', 'ω',
-            'τ', 'η', 'ξ', 'ζ', 'κ', 'ν', 'χ', 'ψ', 'ι', 'Δ', '∆', 'Ω', 'Θ',
-            'Φ', 'Ψ', '∞', '∅', 'ℓ', '∂', '∠', '△', '⋯', '…'
+            'π',
+            'θ',
+            'α',
+            'β',
+            'γ',
+            'δ',
+            'ε',
+            'λ',
+            'μ',
+            'σ',
+            'ρ',
+            'φ',
+            'ω',
+            'τ',
+            'η',
+            'ξ',
+            'ζ',
+            'κ',
+            'ν',
+            'χ',
+            'ψ',
+            'ι',
+            'Δ',
+            '∆',
+            'Ω',
+            'Θ',
+            'Φ',
+            'Ψ',
+            '∞',
+            '∅',
+            'ℓ',
+            '∂',
+            '∠',
+            '△',
+            '⋯',
+            '…',
           }.contains(c);
       if (isLetterLike) {
         final a = _Atom(sym.trim());
@@ -648,7 +864,11 @@ class _Parser {
         while (i < s.length && _isSub(s[i])) {
           i++;
         }
-        final inner = s.substring(st, i).split('').map((e) => _subMap[e]).join();
+        final inner = s
+            .substring(st, i)
+            .split('')
+            .map((e) => _subMap[e])
+            .join();
         _setScript(target, false, _scriptTex(inner));
       } else if (c == '^' || c == '_') {
         final isSup = c == '^';
@@ -793,7 +1013,8 @@ class _Parser {
   String _withScript(String base, bool sup, String script) {
     final mark = sup ? '^' : '_';
     // 같은 종류가 이미 있으면 새 중괄호 그룹으로 감싸 이중 첨자 오류 방지
-    final hasSame = RegExp('(?<![\\\\])\\$mark\\{').hasMatch(base) &&
+    final hasSame =
+        RegExp('(?<![\\\\])\\$mark\\{').hasMatch(base) &&
         _endsWithScript(base, mark);
     if (hasSame) return '{$base}$mark{$script}';
     return '$base$mark{$script}';
@@ -809,7 +1030,20 @@ class _Parser {
       out.add(_Atom(w, plainNum: true));
       return out;
     }
-    const units = {'cm', 'mm', 'km', 'kg', 'mg', 'ml', 'dl', 'mol', 'Hz', 'ms', 'dot', 'rad'};
+    const units = {
+      'cm',
+      'mm',
+      'km',
+      'kg',
+      'mg',
+      'ml',
+      'dl',
+      'mol',
+      'Hz',
+      'ms',
+      'dot',
+      'rad',
+    };
     if (units.contains(w)) {
       out.add(_Atom('\\mathrm{$w}'));
       return out;
@@ -919,7 +1153,10 @@ class _Parser {
     final out2 = <_N>[];
     for (var k = 0; k < out.length; k++) {
       final n = out[k];
-      if (n is _Atom && n.tex.trim() == r'\lim' && k + 1 < out.length && out[k + 1] is _Grp) {
+      if (n is _Atom &&
+          n.tex.trim() == r'\lim' &&
+          k + 1 < out.length &&
+          out[k + 1] is _Grp) {
         final g = out[k + 1] as _Grp;
         final body = _emit(g.items).trim();
         if (body.contains(r'\to')) {
@@ -961,7 +1198,12 @@ class _Parser {
 
   bool _applyLimits(_Big b, _Grp g) {
     final items = g.items;
-    final toIdx = items.indexWhere((e) => e is _To || (e is _Op && e.raw == '~') || (e is _Op && e.raw == '→' && b.tex != r'\sum' ));
+    final toIdx = items.indexWhere(
+      (e) =>
+          e is _To ||
+          (e is _Op && e.raw == '~') ||
+          (e is _Op && e.raw == '→' && b.tex != r'\sum'),
+    );
     if (toIdx < 0) {
       // ∑(n=1)... 형태는 지원 안 함
       return false;
@@ -970,7 +1212,7 @@ class _Parser {
       final lo = _emit(items.sublist(0, toIdx)).trim();
       final hi = _emit(items.sublist(toIdx + 1)).trim();
       if (lo.isEmpty || hi.isEmpty) return false;
-      if (b.tex == r'\sum' && !lo.contains('=') ) {
+      if (b.tex == r'\sum' && !lo.contains('=')) {
         // ∑(n=1 to ∞)만 한계로 취급
         return false;
       }
@@ -1084,14 +1326,18 @@ class _Parser {
       if (n is _Sp) {
         // 두 "단어형" 사이의 공백만 살린다(연산자·쉼표 주변은 TeX가 간격을 둠)
         final nx = k + 1 < nodes.length ? nodes[k + 1] : null;
-        if (prev != null && nx != null && _wordish(prev, end: true) && _wordish(nx, end: false)) {
+        if (prev != null &&
+            nx != null &&
+            _wordish(prev, end: true) &&
+            _wordish(nx, end: false)) {
           sb.write(r'\ ');
         }
         continue;
       }
       if (n is _Atom) {
         sb.write(n.tex);
-        if (n.tex.endsWith(' ') == false && _needsSpaceAfterCmd(n.tex)) sb.write(' ');
+        if (n.tex.endsWith(' ') == false && _needsSpaceAfterCmd(n.tex))
+          sb.write(' ');
       } else if (n is _Grp) {
         sb.write(_emitWithScripts(n));
       } else if (n is _Op) {
@@ -1117,7 +1363,8 @@ class _Parser {
 
   bool _wordish(_N n, {required bool end}) {
     if (n is _Atom) {
-      if (n.tex == ',' || n.tex == ';' || n.tex == ':' || n.tex == '.') return false;
+      if (n.tex == ',' || n.tex == ';' || n.tex == ':' || n.tex == '.')
+        return false;
       return true;
     }
     if (n is _Grp) return true;
