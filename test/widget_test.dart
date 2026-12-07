@@ -37,6 +37,30 @@ const _p = MathProblem(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('unsolvedFirst: 안 푼 문제를 앞으로, 푼 문제는 뒤로(그룹 내 순서 유지)', () {
+    MathProblem mk(String id) => MathProblem(
+      id: id,
+      subject: _p.subject,
+      chapter: _p.chapter,
+      lesson: _p.lesson,
+      difficulty: _p.difficulty,
+      question: 'q',
+      choices: _p.choices,
+      answerIndex: 0,
+      explanation: 'e',
+      estimatedTime: '1분',
+    );
+    final all = [mk('a'), mk('b'), mk('c'), mk('d')];
+    final out = QuizLauncher.unsolvedFirst(all, {'a', 'c'});
+    expect(out.map((p) => p.id), ['b', 'd', 'a', 'c']);
+    expect(QuizLauncher.unsolvedFirst(all, {}).map((p) => p.id), [
+      'a',
+      'b',
+      'c',
+      'd',
+    ]);
+  });
+
   group('buildWeeklyTest', () {
     const lessonKey = '중학 수학|수와 연산|정수와 유리수';
 
