@@ -39,5 +39,18 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    # 일부 서드파티 팟이 낮은 배포 타깃(12.0)을 선언하는데, 최신 Xcode는 15.0 미만을 거부한다.
+    target.build_configurations.each do |config|
+      current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+      if current.nil? || current.to_f < 15.0
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      end
+    end
+  end
+  installer.pods_project.build_configurations.each do |config|
+    current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+    if current.nil? || current.to_f < 15.0
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+    end
   end
 end

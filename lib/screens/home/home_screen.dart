@@ -17,6 +17,7 @@ import '../../widgets/ads/banner_ad_slot.dart';
 import '../../widgets/review_cards.dart';
 import '../../l10n/app_localizations.dart';
 import '../exam/mock_exam_setup_screen.dart';
+import '../game/brain_puzzle_screen.dart';
 import '../game/sokoban_screen.dart';
 import '../quiz/quiz_launcher.dart';
 import '../weekly_test/weekly_test_launcher.dart';
@@ -100,6 +101,8 @@ class HomeScreen extends ConsumerWidget {
                 _QuickGrid(wrongCount: wrongCount, onOpenTab: onOpenTab),
                 const SizedBox(height: 12),
                 const _SokobanEntry(),
+                const SizedBox(height: 12),
+                const _BrainEntry(),
                 const BannerAdSlot(placement: BannerPlacement.home),
                 const SizedBox(height: 22),
                 const SectionHeader('이번 주 기록'),
@@ -644,6 +647,48 @@ class _SokobanEntryState extends State<_SokobanEntry>
                 const SizedBox(height: 2),
                 Text(
                   '머리 식힐 겸 한 판! 소코반',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: p.fg),
+        ],
+      ),
+    );
+  }
+}
+
+/// 쉬어가는 두뇌 퍼즐 진입 카드.
+class _BrainEntry extends StatelessWidget {
+  const _BrainEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = Pastel.of(context, AppColors.accent);
+    return AppCard(
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const BrainMenuScreen())),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 104,
+            height: 56,
+            child: Center(child: Text('🧩🤔', style: TextStyle(fontSize: 30))),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('쉬어가는 두뇌 퍼즐', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 2),
+                Text(
+                  '생활 속 수수께끼, 한 문제씩 가볍게',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

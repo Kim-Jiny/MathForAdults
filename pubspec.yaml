@@ -75,6 +75,7 @@ flutter:
 
   assets:
     - assets/problems/
+    - assets/puzzles/
     - assets/concepts.json
     - assets/icon.png
     - assets/icons/
