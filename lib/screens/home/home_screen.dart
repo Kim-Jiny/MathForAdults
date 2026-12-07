@@ -99,10 +99,9 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: 22),
                 const SectionHeader('바로 시작'),
                 _QuickGrid(wrongCount: wrongCount, onOpenTab: onOpenTab),
-                const SizedBox(height: 12),
-                const _SokobanEntry(),
-                const SizedBox(height: 12),
-                const _BrainEntry(),
+                const SizedBox(height: 22),
+                const SectionHeader('쉬어가기'),
+                const _BreakCard(),
                 const BannerAdSlot(placement: BannerPlacement.home),
                 const SizedBox(height: 22),
                 const SectionHeader('이번 주 기록'),
@@ -573,6 +572,26 @@ class _QuickGrid extends ConsumerWidget {
   }
 }
 
+/// 쉬어가기 카드 — 소코반과 두뇌 퍼즐 진입을 한 카드에 묶어 학습 카드와 무게를 구분한다.
+class _BreakCard extends StatelessWidget {
+  const _BreakCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Theme.of(context).colorScheme.outlineVariant;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          const _SokobanEntry(),
+          Divider(height: 2, thickness: 2, color: line),
+          const _BrainEntry(),
+        ],
+      ),
+    );
+  }
+}
+
 /// 미니게임(소코반) 진입 카드 — 새싹이가 상자를 밀며 논다.
 class _SokobanEntry extends StatefulWidget {
   const _SokobanEntry();
@@ -598,64 +617,67 @@ class _SokobanEntryState extends State<_SokobanEntry>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final p = Pastel.of(context, AppColors.primary);
-    return AppCard(
+    return InkWell(
       onTap: () => Navigator.of(
         context,
       ).push(MaterialPageRoute(builder: (_) => const SokobanMenuScreen())),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 104,
-            height: 56,
-            child: AnimatedBuilder(
-              animation: _c,
-              builder: (_, _) {
-                // 0~0.5: 오른쪽으로 상자를 밀고, 0.5~1: 제자리로 돌아온다.
-                final t = _c.value;
-                final push = t < 0.5
-                    ? Curves.easeInOut.transform(t * 2)
-                    : 1 - Curves.easeInOut.transform((t - 0.5) * 2);
-                final hop = math.sin(t * math.pi * 6).abs() * 4;
-                return Stack(
-                  children: [
-                    Positioned(
-                      right: 2,
-                      top: 6,
-                      child: const Text('🌸', style: TextStyle(fontSize: 26)),
-                    ),
-                    Positioned(
-                      left: 34 + push * 30,
-                      top: 12,
-                      child: const Text('🎁', style: TextStyle(fontSize: 30)),
-                    ),
-                    Positioned(
-                      left: push * 30,
-                      top: 6 - hop,
-                      child: const Mascot(size: 40),
-                    ),
-                  ],
-                );
-              },
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 104,
+              height: 56,
+              child: AnimatedBuilder(
+                animation: _c,
+                builder: (_, _) {
+                  // 0~0.5: 오른쪽으로 상자를 밀고, 0.5~1: 제자리로 돌아온다.
+                  final t = _c.value;
+                  final push = t < 0.5
+                      ? Curves.easeInOut.transform(t * 2)
+                      : 1 - Curves.easeInOut.transform((t - 0.5) * 2);
+                  final hop = math.sin(t * math.pi * 6).abs() * 4;
+                  return Stack(
+                    children: [
+                      Positioned(
+                        right: 2,
+                        top: 6,
+                        child: const Text('🌸', style: TextStyle(fontSize: 26)),
+                      ),
+                      Positioned(
+                        left: 34 + push * 30,
+                        top: 12,
+                        child: const Text('🎁', style: TextStyle(fontSize: 30)),
+                      ),
+                      Positioned(
+                        left: push * 30,
+                        top: 6 - hop,
+                        child: const Mascot(size: 40),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('상자 옮기기 게임', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 2),
-                Text(
-                  '머리 식힐 겸 한 판! 소코반',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('상자 옮기기 게임', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    '머리 식힐 겸 한 판! 소코반',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Icon(Icons.chevron_right_rounded, color: p.fg),
-        ],
+            Icon(Icons.chevron_right_rounded, color: p.fg),
+          ],
+        ),
       ),
     );
   }
@@ -669,35 +691,40 @@ class _BrainEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final p = Pastel.of(context, AppColors.accent);
-    return AppCard(
+    return InkWell(
       onTap: () => Navigator.of(
         context,
       ).push(MaterialPageRoute(builder: (_) => const BrainMenuScreen())),
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 104,
-            height: 56,
-            child: Center(child: Text('🧩🤔', style: TextStyle(fontSize: 30))),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('쉬어가는 두뇌 퍼즐', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 2),
-                Text(
-                  '생활 속 수수께끼, 한 문제씩 가볍게',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 104,
+              height: 56,
+              child: Center(
+                child: Text('🧩🤔', style: TextStyle(fontSize: 30)),
+              ),
             ),
-          ),
-          Icon(Icons.chevron_right_rounded, color: p.fg),
-        ],
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('쉬어가는 두뇌 퍼즐', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    '생활 속 수수께끼, 한 문제씩 가볍게',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: p.fg),
+          ],
+        ),
       ),
     );
   }

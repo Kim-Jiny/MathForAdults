@@ -243,7 +243,8 @@ class _LevelTile extends StatelessWidget {
           ],
         ),
         child: Material(
-          color: base.withValues(alpha: 0.12),
+          // 투명 배경이면 아래 입술 그림자가 비쳐 탁해 보이므로 바탕과 미리 섞은 불투명 색을 쓴다.
+          color: Color.alphaBlend(base.withValues(alpha: 0.14), scheme.surface),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(color: base.withValues(alpha: 0.45), width: 2),

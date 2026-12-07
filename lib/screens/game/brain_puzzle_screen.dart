@@ -68,6 +68,14 @@ class _BrainMenuState extends ConsumerState<BrainMenuScreen> {
       ),
     ];
 
+    int chapterStars(int from, int to) {
+      var n = 0;
+      for (var i = from; i < to; i++) {
+        n += stars[i] ?? 0;
+      }
+      return n;
+    }
+
     var start = 0;
     for (final c in set.chapters) {
       final from = start;
@@ -77,9 +85,21 @@ class _BrainMenuState extends ConsumerState<BrainMenuScreen> {
         ..add(
           Padding(
             padding: const EdgeInsets.only(bottom: 10, left: 2),
-            child: Text(
-              '${c.emoji} ${c.name}  ·  ${from + 1}~$end단계',
-              style: theme.textTheme.titleMedium,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${c.emoji} ${c.name}',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                Text(
+                  '⭐ ${chapterStars(from, end)}/${(end - from) * 3}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
         )
@@ -99,6 +119,7 @@ class _BrainMenuState extends ConsumerState<BrainMenuScreen> {
                         number: i + 1,
                         stars: stars[i] ?? 0,
                         locked: i >= unlocked,
+                        current: i == unlocked - 1 && !stars.containsKey(i),
                         onTap: () => _open(i),
                       ),
                     ),
@@ -141,11 +162,13 @@ class _LevelTile extends StatelessWidget {
   final int number;
   final int stars;
   final bool locked;
+  final bool current; // 지금 풀 차례인 단계
   final VoidCallback onTap;
   const _LevelTile({
     required this.number,
     required this.stars,
     required this.locked,
+    this.current = false,
     required this.onTap,
   });
 
@@ -165,10 +188,17 @@ class _LevelTile extends StatelessWidget {
           ],
         ),
         child: Material(
-          color: base.withValues(alpha: 0.12),
+          // 투명 배경이면 아래 입술 그림자가 비쳐 탁해 보이므로 바탕과 미리 섞은 불투명 색을 쓴다.
+          color: Color.alphaBlend(
+            base.withValues(alpha: current ? 0.28 : 0.14),
+            scheme.surface,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: base.withValues(alpha: 0.45), width: 2),
+            side: BorderSide(
+              color: current ? base : base.withValues(alpha: 0.45),
+              width: current ? 3 : 2,
+            ),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -181,7 +211,11 @@ class _LevelTile extends StatelessWidget {
                     : Text('$number', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 2),
                 Text(
-                  locked ? '' : '⭐' * stars + '·' * (3 - stars),
+                  locked
+                      ? ''
+                      : current
+                      ? '▶ 도전'
+                      : '⭐' * stars + '·' * (3 - stars),
                   style: const TextStyle(fontSize: 9, height: 1),
                 ),
               ],
@@ -271,26 +305,37 @@ class _BrainPlayState extends ConsumerState<BrainPlayScreen> {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Mascot(size: 64, mood: mood, bounce: _solved),
-            const SizedBox(width: 12),
+            Mascot(size: 52, mood: mood, bounce: _solved),
+            const SizedBox(width: 10),
             Expanded(
-              child: AppCard(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  p.question,
-                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.55),
-                ),
+              child: Text(
+                '${set.chapterAt(widget.level).emoji} ${set.chapterAt(widget.level).name}',
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            Text(
+              '${widget.level + 1} / ${set.total}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 12),
+        AppCard(
+          padding: const EdgeInsets.all(18),
+          child: Text(
+            p.question,
+            style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
+          ),
         ),
         const SizedBox(height: 18),
         for (var i = 0; i < p.choices.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: _ChoiceButton(
+              number: i + 1,
               label: p.choices[i],
               state: _solved && i == p.answerIndex
                   ? _ChoiceState.correct
@@ -358,10 +403,12 @@ class _BrainPlayState extends ConsumerState<BrainPlayScreen> {
 enum _ChoiceState { idle, correct, wrong }
 
 class _ChoiceButton extends StatelessWidget {
+  final int number;
   final String label;
   final _ChoiceState state;
   final VoidCallback onTap;
   const _ChoiceButton({
+    required this.number,
     required this.label,
     required this.state,
     required this.onTap,
@@ -369,43 +416,65 @@ class _ChoiceButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (Color base, double fill) = switch (state) {
-      _ChoiceState.correct => (AppColors.correct, 0.16),
-      _ChoiceState.wrong => (AppColors.wrong, 0.12),
-      _ChoiceState.idle => (scheme.outlineVariant, 0.0),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final Color accent = switch (state) {
+      _ChoiceState.correct => AppColors.correct,
+      _ChoiceState.wrong => AppColors.wrong,
+      _ChoiceState.idle => scheme.outlineVariant,
     };
+    final marked = state != _ChoiceState.idle;
     return Opacity(
-      opacity: state == _ChoiceState.wrong ? 0.6 : 1,
-      child: Material(
-        color: state == _ChoiceState.idle
-            ? scheme.surface
-            : base.withValues(alpha: fill),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: base, width: 2),
+      opacity: state == _ChoiceState.wrong ? 0.65 : 1,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [BoxShadow(color: accent, offset: const Offset(0, 3))],
         ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: state == _ChoiceState.idle ? onTap : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodyLarge,
+        child: Material(
+          color: marked
+              ? Color.alphaBlend(accent.withValues(alpha: 0.14), scheme.surface)
+              : scheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: accent, width: 2),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: state == _ChoiceState.idle ? onTap : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: marked ? accent : scheme.surfaceContainerHighest,
+                    ),
+                    child: marked
+                        ? Icon(
+                            state == _ChoiceState.correct
+                                ? Icons.check_rounded
+                                : Icons.close_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          )
+                        : Text(
+                            '$number',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
                   ),
-                ),
-                if (state == _ChoiceState.correct)
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.correct,
-                  )
-                else if (state == _ChoiceState.wrong)
-                  const Icon(Icons.close_rounded, color: AppColors.wrong),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(label, style: theme.textTheme.bodyLarge),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

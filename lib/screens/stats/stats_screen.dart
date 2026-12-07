@@ -185,15 +185,18 @@ class StatsScreen extends ConsumerWidget {
 
           // 배지
           SectionHeader('배지 ($unlockedCount/${achievements.length})'),
-          AppCard(
-            child: Column(
-              children: [
-                for (var i = 0; i < achievements.length; i++) ...[
-                  _achievementRow(theme, achievements[i]),
-                  if (i != achievements.length - 1) const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (_, box) {
+              final w = (box.maxWidth - 10) / 2;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final a in achievements)
+                    SizedBox(width: w, child: _achievementTile(theme, a)),
                 ],
-              ],
-            ),
+              );
+            },
           ),
           const SizedBox(height: 24),
 
@@ -298,45 +301,56 @@ class StatsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _achievementRow(ThemeData theme, Achievement a) {
+  /// 배지 한 칸: 얻은 건 컬러, 아직인 건 흐리게 + 진행 막대(퍼센트 없이 현재/목표만).
+  Widget _achievementTile(ThemeData theme, Achievement a) {
     final muted = theme.colorScheme.onSurfaceVariant;
+    final showProgress = !a.unlocked && a.goal > 1;
     return Opacity(
-      opacity: a.unlocked ? 1 : 0.65,
-      child: Row(
-        children: [
-          EmojiBadge(
-            a.unlocked ? a.emoji : '🔒',
-            color: a.unlocked ? AppColors.accent : theme.colorScheme.outline,
-            size: 38,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  a.title,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  a.description,
-                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                ),
-                if (!a.unlocked && a.goal > 1) ...[
-                  const SizedBox(height: 6),
-                  ProgressBar(value: a.progress, color: AppColors.accent),
-                ],
-              ],
+      opacity: a.unlocked ? 1 : 0.7,
+      child: AppCard(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        color: a.unlocked ? AppColors.accent.withValues(alpha: 0.10) : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            EmojiBadge(
+              a.unlocked ? a.emoji : '🔒',
+              color: a.unlocked ? AppColors.accent : theme.colorScheme.outline,
+              size: 40,
             ),
-          ),
-          if (!a.unlocked && a.goal > 1) ...[
-            const SizedBox(width: 8),
+            const SizedBox(height: 8),
             Text(
-              '${a.current}/${a.goal}',
+              a.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              a.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(color: muted),
             ),
+            if (showProgress) ...[
+              const SizedBox(height: 8),
+              ProgressBar(
+                value: a.progress,
+                color: AppColors.accent,
+                showPercent: false,
+                height: 8,
+              ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${a.current}/${a.goal}',
+                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

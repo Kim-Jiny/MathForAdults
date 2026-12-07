@@ -42,6 +42,8 @@ class DueReviewCard extends ConsumerWidget {
               ),
             ),
             FilledButton(
+              // 테마의 버튼 최소 너비가 무한(Size.fromHeight)이라 Row 안에서는 풀어줘야 한다.
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
               onPressed: () => QuizLauncher.startWith(
                 context,
                 due.take(5).map((r) => r.problem).toList(),
@@ -95,6 +97,7 @@ class WeakLessonCard extends ConsumerWidget {
               ),
             ),
             FilledButton.tonal(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
               onPressed: () => QuizLauncher.startLesson(
                 context,
                 ref,

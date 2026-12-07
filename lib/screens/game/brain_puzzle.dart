@@ -43,6 +43,16 @@ class BrainSet {
 
   int get total => chapters.fold(0, (n, c) => n + c.puzzles.length);
 
+  /// 전체 단계 번호(0부터)가 속한 챕터.
+  BrainChapter chapterAt(int index) {
+    var i = index;
+    for (final c in chapters) {
+      if (i < c.puzzles.length) return c;
+      i -= c.puzzles.length;
+    }
+    throw RangeError.index(index, this, 'index', null, total);
+  }
+
   /// 전체 단계 번호(0부터) → 퍼즐. 챕터 순서대로 이어 붙인 번호다.
   BrainPuzzle at(int index) {
     var i = index;
