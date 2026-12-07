@@ -107,6 +107,45 @@ void main() {
   });
 
   group('StatsNotifier', () {
+    test('간격 복습: 고친 문제는 3일 뒤, 7일 뒤 확인 후 졸업', () {
+      final n = StatsNotifier();
+      final t0 = DateTime(2026, 7, 1);
+      n.recordAnswer(_p, correct: false, answeredAt: t0);
+      n.recordAnswer(_p, correct: true, answeredAt: t0);
+      expect(n.state.wrongProblems, isEmpty);
+      expect(n.state.reviewSchedule['test_01']?.stage, 0);
+      expect(n.state.dueReviews(t0.add(const Duration(days: 2))), isEmpty);
+      expect(n.state.dueReviews(t0.add(const Duration(days: 3))), hasLength(1));
+
+      // 3일 뒤 확인 성공 → 7일 뒤로 연기
+      final t1 = t0.add(const Duration(days: 3));
+      n.recordAnswer(_p, correct: true, answeredAt: t1);
+      expect(n.state.reviewSchedule['test_01']?.stage, 1);
+      expect(n.state.dueReviews(t1.add(const Duration(days: 6))), isEmpty);
+
+      // 7일 뒤 확인 성공 → 예약 종료
+      n.recordAnswer(
+        _p,
+        correct: true,
+        answeredAt: t1.add(const Duration(days: 7)),
+      );
+      expect(n.state.reviewSchedule, isEmpty);
+    });
+
+    test('간격 복습: 확인에서 틀리면 다시 오답으로, 예약은 사라짐', () {
+      final n = StatsNotifier();
+      final t0 = DateTime(2026, 7, 1);
+      n.recordAnswer(_p, correct: false, answeredAt: t0);
+      n.recordAnswer(_p, correct: true, answeredAt: t0);
+      n.recordAnswer(
+        _p,
+        correct: false,
+        answeredAt: t0.add(const Duration(days: 3)),
+      );
+      expect(n.state.wrongProblems.containsKey('test_01'), isTrue);
+      expect(n.state.reviewSchedule, isEmpty);
+    });
+
     test('오답이면 다시 풀 문제에 추가, 정답이면 제거', () {
       final n = StatsNotifier();
       n.recordAnswer(_p, correct: false);
@@ -215,10 +254,7 @@ void main() {
     test('이번 주 학습 레슨 키는 주가 바뀌면 리셋', () {
       final n = StatsNotifier();
       n.recordAnswer(_p, correct: true, answeredAt: DateTime(2026, 6, 22));
-      expect(
-        n.state.weeklyLessonKeys,
-        contains('수학Ⅰ|수열|등차수열'),
-      );
+      expect(n.state.weeklyLessonKeys, contains('수학Ⅰ|수열|등차수열'));
 
       n.recordAnswer(_p, correct: true, answeredAt: DateTime(2026, 6, 29));
       expect(n.state.weeklyLessonKeys, {'수학Ⅰ|수열|등차수열'});
@@ -343,10 +379,7 @@ void main() {
     test('내가 동기화한 적 없고 클라우드에 데이터가 있으면 클라우드 설정 채택', () {
       const cloudSettings = Settings(dailyGoal: DailyGoal.one);
       final result = sync.merge(
-        CloudProgress(
-          settings: cloudSettings,
-          updatedAt: DateTime.now(),
-        ),
+        CloudProgress(settings: cloudSettings, updatedAt: DateTime.now()),
         UserStats.empty(),
         const Settings(dailyGoal: DailyGoal.three),
       );
@@ -354,8 +387,14 @@ void main() {
     });
 
     test('통계는 항상 mergedWith로 누적 병합된다', () {
-      final localStats = UserStats.empty().copyWith(totalSolved: 3, totalCorrect: 2);
-      final cloudStats = UserStats.empty().copyWith(totalSolved: 5, totalCorrect: 1);
+      final localStats = UserStats.empty().copyWith(
+        totalSolved: 3,
+        totalCorrect: 2,
+      );
+      final cloudStats = UserStats.empty().copyWith(
+        totalSolved: 5,
+        totalCorrect: 1,
+      );
       final result = sync.merge(
         CloudProgress(stats: cloudStats, updatedAt: DateTime.now()),
         localStats,
@@ -366,10 +405,14 @@ void main() {
     });
 
     test('양쪽 다 진짜 기록이 있고 푼 문제가 서로 다르면 충돌로 판단', () {
-      final localStats = UserStats.empty()
-          .copyWith(totalSolved: 3, solvedIds: {'a', 'b', 'c'});
-      final cloudStats = UserStats.empty()
-          .copyWith(totalSolved: 5, solvedIds: {'x', 'y', 'z', 'w', 'v'});
+      final localStats = UserStats.empty().copyWith(
+        totalSolved: 3,
+        solvedIds: {'a', 'b', 'c'},
+      );
+      final cloudStats = UserStats.empty().copyWith(
+        totalSolved: 5,
+        solvedIds: {'x', 'y', 'z', 'w', 'v'},
+      );
       expect(
         sync.hasConflict(CloudProgress(stats: cloudStats), localStats),
         isTrue,
@@ -377,8 +420,10 @@ void main() {
     });
 
     test('한쪽이 비어 있으면 충돌 아님', () {
-      final localStats = UserStats.empty()
-          .copyWith(totalSolved: 3, solvedIds: {'a', 'b', 'c'});
+      final localStats = UserStats.empty().copyWith(
+        totalSolved: 3,
+        solvedIds: {'a', 'b', 'c'},
+      );
       expect(
         sync.hasConflict(const CloudProgress(), localStats),
         isFalse, // 클라우드에 기록 없음(신규 계정) — 그냥 올리면 됨
@@ -386,8 +431,10 @@ void main() {
       expect(
         sync.hasConflict(
           CloudProgress(
-            stats: UserStats.empty()
-                .copyWith(totalSolved: 5, solvedIds: {'x', 'y'}),
+            stats: UserStats.empty().copyWith(
+              totalSolved: 5,
+              solvedIds: {'x', 'y'},
+            ),
           ),
           UserStats.empty(),
         ),
@@ -396,10 +443,14 @@ void main() {
     });
 
     test('이미 동기화돼서 푼 문제 집합이 완전히 같으면 충돌 아님', () {
-      final localStats = UserStats.empty()
-          .copyWith(totalSolved: 3, solvedIds: {'a', 'b', 'c'});
-      final cloudStats = UserStats.empty()
-          .copyWith(totalSolved: 3, solvedIds: {'a', 'b', 'c'});
+      final localStats = UserStats.empty().copyWith(
+        totalSolved: 3,
+        solvedIds: {'a', 'b', 'c'},
+      );
+      final cloudStats = UserStats.empty().copyWith(
+        totalSolved: 3,
+        solvedIds: {'a', 'b', 'c'},
+      );
       expect(
         sync.hasConflict(CloudProgress(stats: cloudStats), localStats),
         isFalse,
@@ -438,7 +489,10 @@ void main() {
     });
 
     test('IapVerifyResult.fromJson: 검증 실패는 verified false', () {
-      final r = IapVerifyResult.fromJson({'verified': false, 'reason': 'bad_signature'});
+      final r = IapVerifyResult.fromJson({
+        'verified': false,
+        'reason': 'bad_signature',
+      });
       expect(r.verified, isFalse);
       expect(r.coupons, 0);
     });
@@ -467,7 +521,10 @@ void main() {
         final d = decideIapOutcome(
           token: null,
           result: const IapVerifyResult(
-              verified: true, kind: 'hint_coupons', coupons: 10),
+            verified: true,
+            kind: 'hint_coupons',
+            coupons: 10,
+          ),
           hadError: false,
         );
         expect(d.outcome, IapOutcome.grantedCoupons);
@@ -496,7 +553,11 @@ void main() {
         final d = decideIapOutcome(
           token: 't',
           result: const IapVerifyResult(
-              verified: true, kind: 'hint_coupons', coupons: 10, balance: 10),
+            verified: true,
+            kind: 'hint_coupons',
+            coupons: 10,
+            balance: 10,
+          ),
           hadError: false,
         );
         expect(d.outcome, IapOutcome.grantedCoupons);
@@ -504,17 +565,24 @@ void main() {
         expect(d.balance, 10);
       });
 
-      test('이미 처리된 트랜잭션 재검증(서버가 coupons:0) → 중복 지급 안 하지만 잔액은 동기화, 완료 처리는 함', () {
-        final d = decideIapOutcome(
-          token: 't',
-          result: const IapVerifyResult(
-              verified: true, kind: 'hint_coupons', coupons: 0, balance: 7),
-          hadError: false,
-        );
-        expect(d.outcome, IapOutcome.noGrant);
-        expect(d.balance, 7);
-        expect(d.shouldComplete, isTrue);
-      });
+      test(
+        '이미 처리된 트랜잭션 재검증(서버가 coupons:0) → 중복 지급 안 하지만 잔액은 동기화, 완료 처리는 함',
+        () {
+          final d = decideIapOutcome(
+            token: 't',
+            result: const IapVerifyResult(
+              verified: true,
+              kind: 'hint_coupons',
+              coupons: 0,
+              balance: 7,
+            ),
+            hadError: false,
+          );
+          expect(d.outcome, IapOutcome.noGrant);
+          expect(d.balance, 7);
+          expect(d.shouldComplete, isTrue);
+        },
+      );
 
       test('광고 제거 검증 통과 → 완료 처리', () {
         final d = decideIapOutcome(
@@ -548,10 +616,30 @@ void main() {
     );
 
     final problems = [
-      prob(subject: '수학Ⅰ', lesson: '등차수열', difficulty: Difficulty.basic, answerIndex: 0), // 2점
-      prob(subject: '수학Ⅱ', lesson: '미분', difficulty: Difficulty.typical, answerIndex: 1), // 3점
-      prob(subject: '미적분', lesson: '급수', difficulty: Difficulty.csatReal, answerIndex: 2), // 4점
-      prob(subject: '미적분', lesson: '급수', difficulty: Difficulty.applied, answerIndex: 3), // 3점
+      prob(
+        subject: '수학Ⅰ',
+        lesson: '등차수열',
+        difficulty: Difficulty.basic,
+        answerIndex: 0,
+      ), // 2점
+      prob(
+        subject: '수학Ⅱ',
+        lesson: '미분',
+        difficulty: Difficulty.typical,
+        answerIndex: 1,
+      ), // 3점
+      prob(
+        subject: '미적분',
+        lesson: '급수',
+        difficulty: Difficulty.csatReal,
+        answerIndex: 2,
+      ), // 4점
+      prob(
+        subject: '미적분',
+        lesson: '급수',
+        difficulty: Difficulty.applied,
+        answerIndex: 3,
+      ), // 3점
     ];
     // p1 정답, p2 오답, p3 정답, p4 미응답
     final answers = {0: '0', 1: '0', 2: '2'};
@@ -767,11 +855,13 @@ void main() {
       );
       expect(stats.currentStreak(now), 0);
       final recent = stats.copyWith(
-          attendance: {'2026-10-19', '2026-10-20', '2026-10-21'});
+        attendance: {'2026-10-19', '2026-10-20', '2026-10-21'},
+      );
       expect(recent.currentStreak(now), 3);
       // 오늘 미출석이어도 어제까지 이어졌으면 유지
-      final yesterdayOnly =
-          stats.copyWith(attendance: {'2026-10-19', '2026-10-20'});
+      final yesterdayOnly = stats.copyWith(
+        attendance: {'2026-10-19', '2026-10-20'},
+      );
       expect(yesterdayOnly.currentStreak(now), 2);
     });
 

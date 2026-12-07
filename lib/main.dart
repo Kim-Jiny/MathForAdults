@@ -43,7 +43,10 @@ Future<void> main() async {
   // 어드민 DAU/WAU/MAU 통계용 ping. 로그인 여부 무관(게스트 포함) — 마찬가지로 await 안 함.
   InquiryService(prefs).pingDevice();
   // 소코반·광고 사용 지표(익명). 릴리스 빌드에서만 보내고, 실패해도 앱엔 영향 없음.
-  UsageEvents.instance.init(prefs, deviceId: () => InquiryService(prefs).deviceId);
+  UsageEvents.instance.init(
+    prefs,
+    deviceId: () => InquiryService(prefs).deviceId,
+  );
   await _initSocialLoginSdks();
 
   runApp(

@@ -14,6 +14,7 @@ import '../../widgets/mascot.dart';
 import '../../widgets/math_backdrop.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/ads/banner_ad_slot.dart';
+import '../../widgets/review_cards.dart';
 import '../../l10n/app_localizations.dart';
 import '../exam/mock_exam_setup_screen.dart';
 import '../game/sokoban_screen.dart';
@@ -90,7 +91,10 @@ class HomeScreen extends ConsumerWidget {
                 if (target != null) _TodayCard(target: target),
                 const SizedBox(height: 16),
                 const _DailyGoalCard(),
+                const SizedBox(height: 12),
+                const DueReviewCard(),
                 _ContinueCard(),
+                const WeakLessonCard(),
                 const SizedBox(height: 22),
                 const SectionHeader('바로 시작'),
                 _QuickGrid(wrongCount: wrongCount, onOpenTab: onOpenTab),

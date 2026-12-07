@@ -140,12 +140,14 @@ Future<void> main(List<String> args) async {
   ].firstWhere(fits, orElse: () => s1.first);
   final examPs = [
     ...s1
-        .where((p) =>
-            p.type == ProblemType.choice &&
-            rich(p.question) &&
-            !p.question.contains('lim') &&
-            p.question.length <= 70 &&
-            p.choices.every((c) => c.length <= 16))
+        .where(
+          (p) =>
+              p.type == ProblemType.choice &&
+              rich(p.question) &&
+              !p.question.contains('lim') &&
+              p.question.length <= 70 &&
+              p.choices.every((c) => c.length <= 16),
+        )
         .take(4),
     ...[...s2, ...calc].where(fits).take(4),
   ];

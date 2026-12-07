@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/achievement.dart';
 import '../../models/user_stats.dart';
+import '../../widgets/share_card.dart';
+import '../quiz/quiz_launcher.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_card.dart';
@@ -29,13 +32,25 @@ class StatsScreen extends ConsumerWidget {
               .first
               .key;
     }
+    final weakLessons = s.weakLessons();
+    final achievements = achievementsFor(s);
+    final unlockedCount = achievements.where((x) => x.unlocked).length;
     // 최신 주가 앞에 오도록 정렬(최대 8건).
     final weeklyTestRows = ([
       ...s.weeklyTestHistory,
     ]..sort((a, b) => b.weekKey.compareTo(a.weekKey))).take(8).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('내 기록')),
+      appBar: AppBar(
+        title: const Text('내 기록'),
+        actions: [
+          IconButton(
+            tooltip: '기록 공유',
+            icon: const Icon(Icons.ios_share_rounded),
+            onPressed: () => showShareCardDialog(context),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
@@ -120,6 +135,65 @@ class StatsScreen extends ConsumerWidget {
                       ],
                     ],
                   ),
+          ),
+          const SizedBox(height: 24),
+
+          // 약한 단원
+          if (weakLessons.isNotEmpty) ...[
+            const SectionHeader('약한 단원 집중 연습'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  for (var i = 0; i < weakLessons.length; i++) ...[
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                      ),
+                      title: Text(
+                        weakLessons[i].lesson,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '${weakLessons[i].subject} · ${weakLessons[i].chapter}\n'
+                        '정답률 ${(weakLessons[i].accuracy * 100).round()}% '
+                        '(${weakLessons[i].correct}/${weakLessons[i].answered})',
+                      ),
+                      isThreeLine: true,
+                      trailing: const Icon(Icons.play_circle_rounded),
+                      onTap: () => QuizLauncher.startLesson(
+                        context,
+                        ref,
+                        subject: weakLessons[i].subject,
+                        chapter: weakLessons[i].chapter,
+                        lesson: weakLessons[i].lesson,
+                      ),
+                    ),
+                    if (i != weakLessons.length - 1)
+                      Divider(
+                        height: 1,
+                        indent: 14,
+                        endIndent: 14,
+                        color: theme.colorScheme.outlineVariant,
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+
+          // 배지
+          SectionHeader('배지 ($unlockedCount/${achievements.length})'),
+          AppCard(
+            child: Column(
+              children: [
+                for (var i = 0; i < achievements.length; i++) ...[
+                  _achievementRow(theme, achievements[i]),
+                  if (i != achievements.length - 1) const SizedBox(height: 14),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: 24),
 
@@ -221,6 +295,49 @@ class StatsScreen extends ConsumerWidget {
           child: ProgressBar(value: v, color: color),
         ),
       ],
+    );
+  }
+
+  Widget _achievementRow(ThemeData theme, Achievement a) {
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Opacity(
+      opacity: a.unlocked ? 1 : 0.65,
+      child: Row(
+        children: [
+          EmojiBadge(
+            a.unlocked ? a.emoji : '🔒',
+            color: a.unlocked ? AppColors.accent : theme.colorScheme.outline,
+            size: 38,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  a.title,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  a.description,
+                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                ),
+                if (!a.unlocked && a.goal > 1) ...[
+                  const SizedBox(height: 6),
+                  ProgressBar(value: a.progress, color: AppColors.accent),
+                ],
+              ],
+            ),
+          ),
+          if (!a.unlocked && a.goal > 1) ...[
+            const SizedBox(width: 8),
+            Text(
+              '${a.current}/${a.goal}',
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
