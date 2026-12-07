@@ -13,6 +13,47 @@ import 'auth_state.dart';
 
 const _kAdsRemovedKey = 'mfa_ads_removed';
 
+/// 서버 계정이 한 번이라도 '광고 제거'를 보유한 적 있음을 기억하는 표식. 환불로 서버가
+/// 권한을 거두면(false) 이 표식이 있을 때만 로컬 광고 제거를 끈다 — 로그인 없이 산 iOS
+/// 게스트 구매(서버 계정에 기록이 없음)를 실수로 지우지 않기 위함.
+const _kAdsServerGrantedKey = 'mfa_ads_server_granted';
+
+/// 로그인 없이(iOS 게스트) 산 '광고 제거' 거래 번호 목록. 서버 계정에 기록이 없어
+/// 엔타이틀먼트로는 환불을 알 수 없으므로, 이 번호들로 환불 여부를 직접 조회한다.
+const _kGuestAdsTxnsKey = 'mfa_guest_ads_txns';
+
+class GuestRefundDecision {
+  final List<String> remaining;
+  final bool revoke;
+  const GuestRefundDecision(this.remaining, this.revoke);
+}
+
+/// 게스트 광고 제거 거래 중 환불된 것을 빼고, 더 이상 유효한 구매가 하나도 없으면
+/// (남은 게스트 거래 없음 + 서버 계정 보유도 아님) 로컬 광고 제거를 끈다.
+GuestRefundDecision decideGuestRefund({
+  required List<String> stored,
+  required Set<String> refunded,
+  required bool serverGranted,
+}) {
+  final remaining = stored.where((id) => !refunded.contains(id)).toList();
+  final hadRefund = remaining.length != stored.length;
+  return GuestRefundDecision(
+    remaining,
+    hadRefund && remaining.isEmpty && !serverGranted,
+  );
+}
+
+/// 서버 엔타이틀먼트를 받은 뒤 로컬 광고 제거 상태를 어떻게 할지.
+enum AdsSync { grant, revoke, keep }
+
+AdsSync decideAdsSync({
+  required bool serverAdsRemoved,
+  required bool serverGrantedBefore,
+}) {
+  if (serverAdsRemoved) return AdsSync.grant;
+  return serverGrantedBefore ? AdsSync.revoke : AdsSync.keep;
+}
+
 /// 광고 제거 여부. 로컬에 영구 저장 + 로그인 시 서버 엔타이틀먼트로 복원(다른 기기 구매 포함).
 class AdsRemovedNotifier extends StateNotifier<bool> {
   final SharedPreferences _prefs;
@@ -228,6 +269,7 @@ class IapNotifier extends StateNotifier<IapState> {
       }
     });
     _loadProducts();
+    _checkGuestRefunds();
   }
 
   /// 상점 UI에 하드코딩 가격 대신 실제 스토어 가격(통화·현지화 포함)을 보여주기 위해
@@ -247,15 +289,60 @@ class IapNotifier extends StateNotifier<IapState> {
     super.dispose();
   }
 
+  /// iOS 게스트로 산 광고 제거가 환불됐는지 확인해 반영한다(앱 시작 시). 조회 실패 땐 아무것도 안 바꾼다.
+  Future<void> _checkGuestRefunds() async {
+    final stored = _prefs.getStringList(_kGuestAdsTxnsKey) ?? const <String>[];
+    if (stored.isEmpty) return;
+    try {
+      final refunded = await _iap.fetchRefundedTransactions(stored);
+      final d = decideGuestRefund(
+        stored: stored,
+        refunded: refunded,
+        serverGranted: _prefs.getBool(_kAdsServerGrantedKey) ?? false,
+      );
+      if (d.remaining.length == stored.length) return;
+      if (d.remaining.isEmpty) {
+        await _prefs.remove(_kGuestAdsTxnsKey);
+      } else {
+        await _prefs.setStringList(_kGuestAdsTxnsKey, d.remaining);
+      }
+      if (d.revoke) {
+        _ref.read(adsRemovedProvider.notifier).setRemoved(false);
+        state = state.copyWith(message: '환불이 확인되어 광고 제거가 해제됐어요');
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('[IAP] 게스트 환불 확인 실패: $e');
+    }
+  }
+
   Future<void> _refreshEntitlements() async {
     final token = await _auth.cachedToken;
     if (token == null) return;
     try {
       final entitlements = await _iap.fetchEntitlements(token);
-      if (entitlements.adsRemoved) {
-        _ref.read(adsRemovedProvider.notifier).setRemoved(true);
+      final sync = decideAdsSync(
+        serverAdsRemoved: entitlements.adsRemoved,
+        serverGrantedBefore: _prefs.getBool(_kAdsServerGrantedKey) ?? false,
+      );
+      var message = state.message;
+      switch (sync) {
+        case AdsSync.grant:
+          _ref.read(adsRemovedProvider.notifier).setRemoved(true);
+          await _prefs.setBool(_kAdsServerGrantedKey, true);
+          break;
+        case AdsSync.revoke:
+          // 환불/취소로 서버가 광고 제거 권한을 거둠 — 로컬 값도 따라 끈다.
+          _ref.read(adsRemovedProvider.notifier).setRemoved(false);
+          await _prefs.remove(_kAdsServerGrantedKey);
+          message = '환불이 확인되어 광고 제거가 해제됐어요';
+          break;
+        case AdsSync.keep:
+          break;
       }
-      state = state.copyWith(hintCoupons: entitlements.hintCoupons);
+      state = state.copyWith(
+        hintCoupons: entitlements.hintCoupons,
+        message: sync == AdsSync.revoke ? message : null,
+      );
     } catch (e) {
       if (kDebugMode) debugPrint('[IAP] 엔타이틀먼트 조회 실패: $e');
     }
@@ -481,6 +568,19 @@ class IapNotifier extends StateNotifier<IapState> {
         break;
       case IapOutcome.grantedAdsRemoved:
         _ref.read(adsRemovedProvider.notifier).setRemoved(true);
+        // 로그인 계정으로 산 건만 서버가 기록·회수할 수 있다(게스트 구매는 표식을 남기지 않음).
+        if (token != null) {
+          await _prefs.setBool(_kAdsServerGrantedKey, true);
+        } else if (result?.transactionId != null) {
+          // 게스트 구매는 서버가 계정으로 회수할 수 없으니 거래 번호를 보관해 환불 여부를 직접 조회한다.
+          final list = [
+            ...(_prefs.getStringList(_kGuestAdsTxnsKey) ?? const <String>[]),
+          ];
+          if (!list.contains(result!.transactionId)) {
+            list.add(result.transactionId!);
+            await _prefs.setStringList(_kGuestAdsTxnsKey, list);
+          }
+        }
         break;
       case IapOutcome.retryLater:
       case IapOutcome.rejected:

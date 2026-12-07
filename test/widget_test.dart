@@ -61,6 +61,43 @@ void main() {
     ]);
   });
 
+  test('decideAdsSync: 환불로 서버가 광고 제거를 거두면 계정 구매만 해제, 게스트 구매는 유지', () {
+    expect(
+      decideAdsSync(serverAdsRemoved: true, serverGrantedBefore: false),
+      AdsSync.grant,
+    );
+    expect(
+      decideAdsSync(serverAdsRemoved: false, serverGrantedBefore: true),
+      AdsSync.revoke,
+    );
+    expect(
+      decideAdsSync(serverAdsRemoved: false, serverGrantedBefore: false),
+      AdsSync.keep,
+    );
+  });
+
+  test('decideGuestRefund: 게스트 거래가 전부 환불되고 계정 보유도 없을 때만 해제', () {
+    var d = decideGuestRefund(
+      stored: ['a'],
+      refunded: {'a'},
+      serverGranted: false,
+    );
+    expect(d.revoke, true);
+    expect(d.remaining, isEmpty);
+    d = decideGuestRefund(
+      stored: ['a', 'b'],
+      refunded: {'a'},
+      serverGranted: false,
+    );
+    expect(d.revoke, false);
+    expect(d.remaining, ['b']);
+    d = decideGuestRefund(stored: ['a'], refunded: {'a'}, serverGranted: true);
+    expect(d.revoke, false);
+    d = decideGuestRefund(stored: ['a'], refunded: {}, serverGranted: false);
+    expect(d.revoke, false);
+    expect(d.remaining, ['a']);
+  });
+
   group('buildWeeklyTest', () {
     const lessonKey = '중학 수학|수와 연산|정수와 유리수';
 

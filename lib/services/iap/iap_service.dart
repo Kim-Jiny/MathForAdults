@@ -29,11 +29,15 @@ class IapVerifyResult {
   /// kind가 hint_coupons일 때만 채워짐 — 서버 계정의 최종 잔액(증분이 아니라 절대값).
   final int? balance;
 
+  /// 서버가 기록한 거래 번호(환불 여부 조회에 쓰는 키). 영수증 JWS 기준이라 서버 DB와 항상 일치.
+  final String? transactionId;
+
   const IapVerifyResult({
     required this.verified,
     this.kind,
     this.coupons = 0,
     this.balance,
+    this.transactionId,
   });
 
   factory IapVerifyResult.fromJson(Map<String, dynamic> j) => IapVerifyResult(
@@ -41,6 +45,7 @@ class IapVerifyResult {
     kind: j['kind'] as String?,
     coupons: (j['coupons'] as num?)?.toInt() ?? 0,
     balance: (j['balance'] as num?)?.toInt(),
+    transactionId: j['transactionId'] as String?,
   );
 }
 
@@ -193,6 +198,23 @@ class IapService {
     return IapVerifyResult.fromJson(
       jsonDecode(res.body) as Map<String, dynamic>,
     );
+  }
+
+  /// 로그인 없이(게스트) 구매한 거래들의 환불 여부 조회. 환불된 거래 번호만 돌려준다.
+  /// 실패(네트워크/서버 오류)는 예외 — 호출부가 "환불 안 됨"과 구분해 아무것도 바꾸지 않게 한다.
+  Future<Set<String>> fetchRefundedTransactions(List<String> ids) async {
+    final res = await http
+        .post(
+          Uri.parse('$_base/iap/refund-status'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'platform': 'ios', 'transactionIds': ids}),
+        )
+        .timeout(const Duration(seconds: 20));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('환불 상태 조회 실패 (${res.statusCode})');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return {for (final e in (data['refunded'] as List? ?? [])) e as String};
   }
 
   /// 네트워크/서버 오류(비2xx)는 예외로 던진다 — 호출부([IapNotifier._refreshEntitlements])가
