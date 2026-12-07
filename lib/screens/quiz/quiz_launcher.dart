@@ -44,7 +44,19 @@ class QuizLauncher {
           .loadLesson(subject, chapter, lesson, difficulty: difficulty),
     );
     if (problems == null || !context.mounted) return;
-    startWith(context, problems, title: title ?? lesson);
+    final solved = ref.read(statsProvider).solvedIds;
+    startWith(context, unsolvedFirst(problems, solved), title: title ?? lesson);
+  }
+
+  /// 아직 안 푼 문제를 앞으로, 이미 푼 문제를 뒤로 보낸다(각 그룹 안의 순서는 유지).
+  /// 중간에 나갔다 돌아와도 처음 문제부터 다시 풀지 않고 새 문제부터 이어서 풀게 한다.
+  static List<MathProblem> unsolvedFirst(
+    List<MathProblem> problems,
+    Set<String> solvedIds,
+  ) {
+    final fresh = problems.where((p) => !solvedIds.contains(p.id));
+    final done = problems.where((p) => solvedIds.contains(p.id));
+    return [...fresh, ...done];
   }
 
   /// 수능 점수대(2/3/4점) → 난이도 매핑.

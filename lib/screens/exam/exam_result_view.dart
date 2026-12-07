@@ -234,7 +234,9 @@ class ExamResultView extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Expanded(child: MathText(p.correctAnswerDisplay, wholeIfMath: true)),
+                Expanded(
+                  child: MathText(p.correctAnswerDisplay, wholeIfMath: true),
+                ),
               ],
             ),
             const SizedBox(height: 10),

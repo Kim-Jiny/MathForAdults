@@ -102,7 +102,9 @@ class _ExplanationPanelState extends ConsumerState<ExplanationPanel> {
                 ),
                 const SizedBox(width: 8),
               ],
-              Expanded(child: MathText(p.correctAnswerDisplay, wholeIfMath: true)),
+              Expanded(
+                child: MathText(p.correctAnswerDisplay, wholeIfMath: true),
+              ),
             ],
           ),
           const SizedBox(height: 12),

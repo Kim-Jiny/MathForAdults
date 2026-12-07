@@ -118,6 +118,12 @@ class UserStats {
   final Map<String, int> wrongRemovedAt;
   final Map<String, MathProblem>
   weeklyTestWrong; // 주간시험에서 틀려 다음 주로 이월된 문제(정답 맞히면 제거, 주가 바뀌어도 유지)
+  /// 세부단원별 풀이 횟수/정답 횟수 ("과목|단원|세부단원") — 약한 단원 진단용.
+  final Map<String, int> lessonAnswered;
+  final Map<String, int> lessonCorrect;
+
+  /// 간격 복습: 오답을 맞혀 지운 문제가 3일 → 7일 뒤 '복습 확인'으로 다시 나온다.
+  final Map<String, ReviewSchedule> reviewSchedule;
 
   const UserStats({
     required this.totalSolved,
@@ -137,6 +143,9 @@ class UserStats {
     this.weeklyTestWrong = const {},
     this.wrongAddedAt = const {},
     this.wrongRemovedAt = const {},
+    this.lessonAnswered = const {},
+    this.lessonCorrect = const {},
+    this.reviewSchedule = const {},
   });
 
   /// 첫 실행/초기화 상태 (전부 0).
@@ -158,6 +167,9 @@ class UserStats {
     weeklyTestWrong: {},
     wrongAddedAt: {},
     wrongRemovedAt: {},
+    lessonAnswered: {},
+    lessonCorrect: {},
+    reviewSchedule: {},
   );
 
   /// 오늘(또는 오늘 미출석이면 어제)부터 거슬러 센 현재 연속 출석일. 저장된 [streakDays]는
@@ -175,6 +187,37 @@ class UserStats {
       cursor = cursor.subtract(const Duration(days: 1));
     }
     return n;
+  }
+
+  /// 약한 세부단원: [minAnswered]회 이상 풀었고 정답률이 [maxAccuracy] 미만인 곳을
+  /// 정답률 낮은 순(같으면 많이 푼 순)으로 최대 [limit]개.
+  List<WeakLesson> weakLessons({
+    int minAnswered = 5,
+    double maxAccuracy = 0.7,
+    int limit = 5,
+  }) {
+    final out = <WeakLesson>[];
+    lessonAnswered.forEach((key, n) {
+      if (n < minAnswered) return;
+      final c = lessonCorrect[key] ?? 0;
+      final acc = c / n;
+      if (acc >= maxAccuracy) return;
+      final parts = key.split('|');
+      if (parts.length != 3) return;
+      out.add(WeakLesson(parts[0], parts[1], parts[2], n, c));
+    });
+    out.sort((a, b) {
+      final d = a.accuracy.compareTo(b.accuracy);
+      return d != 0 ? d : b.answered.compareTo(a.answered);
+    });
+    return out.take(limit).toList();
+  }
+
+  /// [now] 시점에 복습 시기가 된 문제들(오래 기다린 순).
+  List<ReviewSchedule> dueReviews([DateTime? now]) {
+    final ms = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    return reviewSchedule.values.where((r) => r.dueMs <= ms).toList()
+      ..sort((a, b) => a.dueMs.compareTo(b.dueMs));
   }
 
   double get accuracy => totalSolved == 0 ? 0 : totalCorrect / totalSolved;
@@ -211,6 +254,9 @@ class UserStats {
     Map<String, MathProblem>? weeklyTestWrong,
     Map<String, int>? wrongAddedAt,
     Map<String, int>? wrongRemovedAt,
+    Map<String, int>? lessonAnswered,
+    Map<String, int>? lessonCorrect,
+    Map<String, ReviewSchedule>? reviewSchedule,
   }) {
     return UserStats(
       totalSolved: totalSolved ?? this.totalSolved,
@@ -230,8 +276,24 @@ class UserStats {
       weeklyTestWrong: weeklyTestWrong ?? this.weeklyTestWrong,
       wrongAddedAt: wrongAddedAt ?? this.wrongAddedAt,
       wrongRemovedAt: wrongRemovedAt ?? this.wrongRemovedAt,
+      lessonAnswered: lessonAnswered ?? this.lessonAnswered,
+      lessonCorrect: lessonCorrect ?? this.lessonCorrect,
+      reviewSchedule: reviewSchedule ?? this.reviewSchedule,
     );
   }
+
+  static Map<String, int> _maxMerge(Map<String, int> a, Map<String, int> b) {
+    final out = <String, int>{...b};
+    a.forEach((k, v) {
+      if (v > (out[k] ?? 0)) out[k] = v;
+    });
+    return out;
+  }
+
+  static Map<String, int> _intMap(Object? raw) => {
+    for (final e in (raw as Map<String, dynamic>? ?? {}).entries)
+      e.key: (e.value as num).toInt(),
+  };
 
   /// 삭제 기록은 최신 [max]건만 유지(무한 증가 방지).
   static Map<String, int> trimRemoved(Map<String, int> m, [int max = 500]) {
@@ -334,6 +396,17 @@ class UserStats {
       weeklyTestWrong: {...other.weeklyTestWrong, ...weeklyTestWrong},
       wrongAddedAt: addedMerged,
       wrongRemovedAt: trimRemoved(removed),
+      lessonAnswered: _maxMerge(lessonAnswered, other.lessonAnswered),
+      lessonCorrect: _maxMerge(lessonCorrect, other.lessonCorrect),
+      // 이미 오답으로 되돌아간 문제는 복습 예약에서 제외한다.
+      reviewSchedule: {
+        for (final id in {...reviewSchedule.keys, ...other.reviewSchedule.keys})
+          if (!wrong.containsKey(id))
+            id: ReviewSchedule.later(
+              reviewSchedule[id],
+              other.reviewSchedule[id],
+            ),
+      },
     );
   }
 
@@ -353,6 +426,13 @@ class UserStats {
       prog[k] = (v as num).toInt();
     });
     return UserStats(
+      lessonAnswered: _intMap(j['lessonAnswered']),
+      lessonCorrect: _intMap(j['lessonCorrect']),
+      reviewSchedule: {
+        for (final e
+            in (j['reviewSchedule'] as Map<String, dynamic>? ?? {}).entries)
+          e.key: ReviewSchedule.fromJson(e.value as Map<String, dynamic>),
+      },
       totalSolved: j['totalSolved'] as int? ?? 0,
       totalCorrect: j['totalCorrect'] as int? ?? 0,
       streakDays: j['streakDays'] as int? ?? 0,
@@ -419,5 +499,58 @@ class UserStats {
     },
     'wrongAddedAt': wrongAddedAt,
     'wrongRemovedAt': wrongRemovedAt,
+    'lessonAnswered': lessonAnswered,
+    'lessonCorrect': lessonCorrect,
+    'reviewSchedule': {
+      for (final e in reviewSchedule.entries) e.key: e.value.toJson(),
+    },
   };
+}
+
+/// 정답률이 낮은 세부단원 한 곳.
+class WeakLesson {
+  final String subject;
+  final String chapter;
+  final String lesson;
+  final int answered;
+  final int correct;
+
+  const WeakLesson(
+    this.subject,
+    this.chapter,
+    this.lesson,
+    this.answered,
+    this.correct,
+  );
+
+  double get accuracy => answered == 0 ? 0 : correct / answered;
+}
+
+/// 간격 복습 예약 한 건. [stage] 0: 3일 뒤 확인 예정, 1: 7일 뒤 확인 예정.
+class ReviewSchedule {
+  final MathProblem problem;
+  final int stage;
+  final int dueMs;
+
+  const ReviewSchedule(this.problem, this.stage, this.dueMs);
+
+  factory ReviewSchedule.fromJson(Map<String, dynamic> j) => ReviewSchedule(
+    MathProblem.fromJson(j['problem'] as Map<String, dynamic>),
+    (j['stage'] as num?)?.toInt() ?? 0,
+    (j['dueMs'] as num?)?.toInt() ?? 0,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'problem': problem.toJson(),
+    'stage': stage,
+    'dueMs': dueMs,
+  };
+
+  /// 병합: 더 진행된(stage 큰) 쪽, 같으면 나중 일정 쪽.
+  static ReviewSchedule later(ReviewSchedule? a, ReviewSchedule? b) {
+    if (a == null) return b!;
+    if (b == null) return a;
+    if (a.stage != b.stage) return a.stage > b.stage ? a : b;
+    return a.dueMs >= b.dueMs ? a : b;
+  }
 }

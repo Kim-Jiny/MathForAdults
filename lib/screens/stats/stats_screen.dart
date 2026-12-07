@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/achievement.dart';
 import '../../models/user_stats.dart';
+import '../../widgets/share_card.dart';
+import '../quiz/quiz_launcher.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_card.dart';
@@ -29,13 +32,25 @@ class StatsScreen extends ConsumerWidget {
               .first
               .key;
     }
+    final weakLessons = s.weakLessons();
+    final achievements = achievementsFor(s);
+    final unlockedCount = achievements.where((x) => x.unlocked).length;
     // 최신 주가 앞에 오도록 정렬(최대 8건).
     final weeklyTestRows = ([
       ...s.weeklyTestHistory,
     ]..sort((a, b) => b.weekKey.compareTo(a.weekKey))).take(8).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('내 기록')),
+      appBar: AppBar(
+        title: const Text('내 기록'),
+        actions: [
+          IconButton(
+            tooltip: '기록 공유',
+            icon: const Icon(Icons.ios_share_rounded),
+            onPressed: () => showShareCardDialog(context),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
@@ -120,6 +135,68 @@ class StatsScreen extends ConsumerWidget {
                       ],
                     ],
                   ),
+          ),
+          const SizedBox(height: 24),
+
+          // 약한 단원
+          if (weakLessons.isNotEmpty) ...[
+            const SectionHeader('약한 단원 집중 연습'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  for (var i = 0; i < weakLessons.length; i++) ...[
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                      ),
+                      title: Text(
+                        weakLessons[i].lesson,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '${weakLessons[i].subject} · ${weakLessons[i].chapter}\n'
+                        '정답률 ${(weakLessons[i].accuracy * 100).round()}% '
+                        '(${weakLessons[i].correct}/${weakLessons[i].answered})',
+                      ),
+                      isThreeLine: true,
+                      trailing: const Icon(Icons.play_circle_rounded),
+                      onTap: () => QuizLauncher.startLesson(
+                        context,
+                        ref,
+                        subject: weakLessons[i].subject,
+                        chapter: weakLessons[i].chapter,
+                        lesson: weakLessons[i].lesson,
+                      ),
+                    ),
+                    if (i != weakLessons.length - 1)
+                      Divider(
+                        height: 1,
+                        indent: 14,
+                        endIndent: 14,
+                        color: theme.colorScheme.outlineVariant,
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+
+          // 배지
+          SectionHeader('배지 ($unlockedCount/${achievements.length})'),
+          LayoutBuilder(
+            builder: (_, box) {
+              final w = (box.maxWidth - 10) / 2;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final a in achievements)
+                    SizedBox(width: w, child: _achievementTile(theme, a)),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 24),
 
@@ -221,6 +298,60 @@ class StatsScreen extends ConsumerWidget {
           child: ProgressBar(value: v, color: color),
         ),
       ],
+    );
+  }
+
+  /// 배지 한 칸: 얻은 건 컬러, 아직인 건 흐리게 + 진행 막대(퍼센트 없이 현재/목표만).
+  Widget _achievementTile(ThemeData theme, Achievement a) {
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final showProgress = !a.unlocked && a.goal > 1;
+    return Opacity(
+      opacity: a.unlocked ? 1 : 0.7,
+      child: AppCard(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        color: a.unlocked ? AppColors.accent.withValues(alpha: 0.10) : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            EmojiBadge(
+              a.unlocked ? a.emoji : '🔒',
+              color: a.unlocked ? AppColors.accent : theme.colorScheme.outline,
+              size: 40,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              a.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              a.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+            if (showProgress) ...[
+              const SizedBox(height: 8),
+              ProgressBar(
+                value: a.progress,
+                color: AppColors.accent,
+                showPercent: false,
+                height: 8,
+              ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${a.current}/${a.goal}',
+                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 

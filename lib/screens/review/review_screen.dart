@@ -8,6 +8,7 @@ import '../../widgets/app_card.dart';
 import '../../widgets/cute.dart';
 import '../../widgets/difficulty_badge.dart';
 import '../../widgets/mascot.dart';
+import '../../widgets/review_cards.dart';
 import '../../widgets/math_symbols.dart';
 import '../../widgets/section_header.dart';
 import '../quiz/quiz_launcher.dart';
@@ -30,9 +31,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final wrong = ref.watch(wrongProblemsProvider);
 
     if (wrong.isEmpty) {
+      final hasDue = ref.watch(dueReviewsProvider).isNotEmpty;
       return Scaffold(
         appBar: AppBar(title: const Text('다시 풀 문제')),
-        body: _empty(theme),
+        body: hasDue
+            ? ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                children: const [DueReviewCard()],
+              )
+            : _empty(theme),
       );
     }
 
@@ -51,6 +58,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
+          const DueReviewCard(),
           // 오늘 다시 풀 문제: 마스코트가 응원
           AppCard(
             color: theme.colorScheme.primary.withValues(alpha: 0.08),

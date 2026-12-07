@@ -113,6 +113,44 @@ class StatsNotifier extends StateNotifier<UserStats> {
     ];
     if (recent.length > 20) recent.removeRange(20, recent.length);
 
+    final lessonKey = ConceptCard.keyOf(
+      problem.subject,
+      problem.chapter,
+      problem.lesson,
+    );
+    final lessonAnswered = Map<String, int>.from(state.lessonAnswered)
+      ..[lessonKey] = (state.lessonAnswered[lessonKey] ?? 0) + 1;
+    final lessonCorrect = correct
+        ? (Map<String, int>.from(state.lessonCorrect)
+            ..[lessonKey] = (state.lessonCorrect[lessonKey] ?? 0) + 1)
+        : state.lessonCorrect;
+
+    // 간격 복습 예약: 오답을 맞혀 지우면 3일 뒤, 그때도 맞히면 7일 뒤 한 번 더 확인.
+    final schedule = Map<String, ReviewSchedule>.from(state.reviewSchedule);
+    final answeredMs = answeredDay.millisecondsSinceEpoch;
+    if (!correct) {
+      schedule.remove(problem.id);
+    } else if (state.wrongProblems.containsKey(problem.id)) {
+      schedule[problem.id] = ReviewSchedule(
+        problem,
+        0,
+        answeredDay.add(const Duration(days: 3)).millisecondsSinceEpoch,
+      );
+    } else {
+      final r = schedule[problem.id];
+      if (r != null && r.dueMs <= answeredMs) {
+        if (r.stage >= 1) {
+          schedule.remove(problem.id);
+        } else {
+          schedule[problem.id] = ReviewSchedule(
+            problem,
+            1,
+            answeredDay.add(const Duration(days: 7)).millisecondsSinceEpoch,
+          );
+        }
+      }
+    }
+
     final solved = newlySolved
         ? {...state.solvedIds, problem.id}
         : state.solvedIds;
@@ -120,11 +158,6 @@ class StatsNotifier extends StateNotifier<UserStats> {
     final weekKey = _weekKey(answeredDay);
     final sameWeek = state.weeklyKey == weekKey;
     final weeklySolved = sameWeek ? state.weeklySolved + 1 : 1;
-    final lessonKey = ConceptCard.keyOf(
-      problem.subject,
-      problem.chapter,
-      problem.lesson,
-    );
     final lessonKeys = sameWeek
         ? {...state.weeklyLessonKeys, lessonKey}
         : {lessonKey};
@@ -142,6 +175,9 @@ class StatsNotifier extends StateNotifier<UserStats> {
       solvedIds: solved,
       weeklyLessonKeys: lessonKeys,
       weeklyTestWrong: weeklyTestWrong,
+      lessonAnswered: lessonAnswered,
+      lessonCorrect: lessonCorrect,
+      reviewSchedule: schedule,
     );
     _persist();
   }
@@ -291,6 +327,11 @@ final statsProvider = StateNotifierProvider<StatsNotifier, UserStats>(
 /// 다시 풀 문제(틀린 문제) 목록
 final wrongProblemsProvider = Provider<List<MathProblem>>((ref) {
   return ref.watch(statsProvider).wrongProblems.values.toList();
+});
+
+/// 복습 시기가 된 '복습 확인' 문제.
+final dueReviewsProvider = Provider<List<ReviewSchedule>>((ref) {
+  return ref.watch(statsProvider).dueReviews();
 });
 
 /// 과목명 → 실제 진행률(0..1) = 고유 푼 문제 / 전체 문제.
